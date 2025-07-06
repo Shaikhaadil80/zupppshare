@@ -1,0 +1,104 @@
+<!DOCTYPE html >
+  <html>
+  <head>
+  <title>Upload File < /title>
+    <style>
+        body { font - family: Arial, sans - serif; margin: 20px; }
+        .container { max - width: 500px; margin: 0 auto; }
+        form { border: 1px solid #ddd; padding: 20px; border - radius: 5px; }
+input, button { margin - top: 10px; }
+        .progress - container {
+  margin - top: 15px;
+  width: 100 %;
+  background - color: #f1f1f1;
+  border - radius: 5px;
+}
+        .progress - bar {
+  height: 20px;
+  border - radius: 5px;
+  background - color: #4CAF50;
+  width: 0 %;
+  text - align: center;
+  line - height: 20px;
+  color: white;
+  transition: width 0.3s;
+}
+        .status {
+  margin - top: 10px;
+  font - weight: bold;
+}
+</style>
+  < /head>
+  < body >
+  <div class="container" >
+    <h2>Upload File to Phone < /h2>
+      < form id = "uploadForm" enctype = "multipart/form-data" >
+        <input type="file" name = "file" id = "file" required > <br>
+          <button type="submit" > Upload < /button>
+            < /form>
+            < div class="progress-container" >
+              <div id="progressBar" class="progress-bar" > 0 % </div>
+                < /div>
+                < div id = "status" class="status" > </div>
+                  < /div>
+                  <script>
+document.getElementById('uploadForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const fileInput = document.getElementById('file');
+  const file = fileInput.files[0];
+  const progressBar = document.getElementById('progressBar');
+  const statusDiv = document.getElementById('status');
+
+  if (!file) {
+    statusDiv.textContent = 'Please select a file first';
+    return;
+  }
+
+  statusDiv.textContent = 'Preparing upload...';
+  progressBar.style.width = '0%';
+  progressBar.textContent = '0%';
+
+  const formData = new FormData();
+  formData.append('file', file);
+
+  try {
+    const xhr = new XMLHttpRequest();
+
+    // Progress tracking
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        const percentComplete = Math.round((event.loaded / event.total) * 100);
+        progressBar.style.width = percentComplete + '%';
+        progressBar.textContent = percentComplete + '%';
+        statusDiv.textContent = 'Uploading... ' + percentComplete + '%';
+      }
+    };
+
+    xhr.onload = () => {
+      if (xhr.status === 200) {
+        statusDiv.textContent = 'Upload complete!';
+        progressBar.style.backgroundColor = '#4CAF50';
+      } else {
+        statusDiv.textContent = 'Upload failed: ' + xhr.responseText;
+        progressBar.style.backgroundColor = '#f44336';
+      }
+    };
+
+    xhr.onerror = () => {
+      statusDiv.textContent = 'Upload failed';
+      progressBar.style.backgroundColor = '#f44336';
+    };
+
+    xhr.open('POST', 'http://${_ipAddress}:$_port', true);
+    xhr.send(formData);
+
+    statusDiv.textContent = 'Upload started...';
+
+  } catch (err) {
+    statusDiv.textContent = 'Error: ' + err.message;
+    progressBar.style.backgroundColor = '#f44336';
+  }
+};
+</script>
+  < /body>
+  < /html>
