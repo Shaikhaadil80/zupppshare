@@ -73,7 +73,7 @@ class AboutUsPage extends StatelessWidget {
             const SizedBox(height: 20),
             const CircleAvatar(
               radius: 50,
-              backgroundImage: AssetImage('assets/developer.png'), // Add your image
+              // backgroundImage: AssetImage('assets/developer.png'), // Add your image
               child: Icon(Icons.person, size: 50), // Fallback if no image
             ),
             const SizedBox(height: 15),

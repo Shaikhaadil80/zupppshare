@@ -1,14 +1,20 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:developer';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mime/mime.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:path/path.dart' as path;
 import 'package:zupppshare/commonWidget.dart';
+import 'package:zupppshare/directories.dart';
+import 'package:zupppshare/privacypolicy.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
+String ? filesuploadAt = '';
 void main() {
   runApp(const MyApp());
 }
@@ -19,12 +25,139 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Local File Receiver',
-      theme: ThemeData(
-        primarySwatch: Colors.green,
-        useMaterial3: false,
+      title: 'Zuppp Share',
+      theme: ThemeData(primarySwatch: Colors.green, useMaterial3: false),
+      home: const PermissionCheck(),
+    );
+  }
+}
+
+class PermissionCheck extends StatefulWidget {
+  const PermissionCheck({super.key});
+
+  @override
+  State<PermissionCheck> createState() => _PermissionCheckState();
+}
+
+class _PermissionCheckState extends State<PermissionCheck> {
+  bool isScreen2 = false;
+  @override
+  void initState() {
+    super.initState();
+    showRequestScreen();
+  }
+
+  void showRequestScreen() async {
+    if (await Permission.storage.isGranted ||
+        await Permission.manageExternalStorage.isGranted) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => FileReceiverPage()),
+      );
+    } else {}
+  }
+
+  Widget showWidgetBeforePermission() {
+    return Column(
+      children: [
+        Expanded(
+          child: Center(
+            child: MaterialButton(
+              color: Colors.green.shade300,
+              elevation: 5,
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => PrivacyPolicyPage()),
+                );
+              },
+              child: Text(
+                "Zuppp Share Privacy Policy",
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: ElevatedButton(
+            onPressed: () {
+              setState(() {
+                isScreen2 = true;
+              });
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(8.0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [Text("Next"),],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget showWidgetBeforePermission2() {
+    return Column(
+      children: [
+        Expanded(
+          child: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text("Access Request", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),),
+                SizedBox(height: 10,),
+                Text("Allow access To Manage all files on your device"),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: ElevatedButton(
+            onPressed: ()async {
+              
+    if (await Permission.storage.request().isGranted ||
+        await Permission.manageExternalStorage.request().isGranted) {
+          
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => FileReceiverPage()),
+      );
+        }
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(8.0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [Text("Next")],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (isScreen2) {
+          setState(() {
+            isScreen2 = false;
+          });
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Zuppp Share')),
+        body: !isScreen2
+            ? showWidgetBeforePermission()
+            : showWidgetBeforePermission2(),
       ),
-      home: const FileReceiverPage(),
     );
   }
 }
@@ -37,30 +170,51 @@ class FileReceiverPage extends StatefulWidget {
 }
 
 class _FileReceiverPageState extends State<FileReceiverPage> {
+  static const platform = MethodChannel('storage_paths');
   HttpServer? _server;
   String _status = 'Server not running';
   String _ipAddress = 'Unknown';
   int _port = 8080;
   final List<ReceivedFile> _receivedFiles = [];
   bool _isRunning = false;
+  bool permissionGranted = false;
+  bool showDirectory = false;
+  List<String> roots = [];
 
   @override
   void initState() {
     super.initState();
-    _requestPermissions();
-  }
-
-  Future<void> _requestPermissions() async {
-   if(await Permission.storage.request().isGranted || await Permission.manageExternalStorage.request().isGranted){ 
-    _getIpAddress();
-
-   }else{
-    _requestPermissions();
-   }
-    
+    // Enable wakelock when the screen is initialized
+    WakelockPlus.enable();
+    _fetchRoots();
+          _getIpAddress();
 
   }
 
+  // Future<void> _requestPermissions() async {
+  //   if (await Permission.storage.request().isGranted ||
+  //       await Permission.manageExternalStorage.request().isGranted) {
+  //     _getIpAddress();
+  //   } else {
+  //     _requestPermissions();
+  //   }
+  // }
+  Future<void> _fetchRoots() async {
+    if (Platform.isAndroid) {
+      try {
+        final result = await platform.invokeMethod<List<dynamic>>('getStoragePaths');
+        roots = result?.map((e) => e.toString()).toList() ?? [];
+      } on PlatformException catch (e) {
+        debugPrint("Error getting storage paths: ${e.message}");
+      }
+    } else if (Platform.isWindows) {
+      roots = Directory("/").listSync().whereType<Directory>().map((d) => d.path).toList();
+    } else if (Platform.isMacOS || Platform.isLinux) {
+      roots = ["/", "/media", "/mnt", "/Volumes"].where((p) => Directory(p).existsSync()).toList();
+    }
+    log(' available roots ${roots.toList()}');
+    setState(() {});
+  }
   Future<void> _getIpAddress() async {
     try {
       final interfaces = await NetworkInterface.list();
@@ -81,11 +235,14 @@ class _FileReceiverPageState extends State<FileReceiverPage> {
 
   Future<void> _startServer() async {
     if (_isRunning) return;
+    _fetchRoots();
+        await  _getIpAddress();
 
     try {
       _server = await HttpServer.bind(InternetAddress.anyIPv4, _port);
       setState(() {
-        _status = 'Server running on $_ipAddress:$_port';
+        // _status = 'Server running on $_ipAddress:$_port';
+        _status = 'Server Started';
         _isRunning = true;
       });
 
@@ -125,7 +282,9 @@ class _FileReceiverPageState extends State<FileReceiverPage> {
 
     // Get requested path or use root
     final requestedPath =
-        request.uri.queryParameters['path'] ?? '/storage/emulated/0';
+        request.uri.queryParameters['path'] ??  (roots.isNotEmpty ? roots.first :'/storage/emulated/0');
+    final rootsList = roots.map((r) => '''<a href="/?path=${Uri.encodeComponent(r)}">${r.contains('emulated/0')?'Internal Storage':'External Storage${roots.indexOf(r)}'}</a>''').toList();
+final rootsJson = jsonEncode(rootsList);
 
     response.write('''
     <!DOCTYPE html>
@@ -133,6 +292,7 @@ class _FileReceiverPageState extends State<FileReceiverPage> {
     <head>
       <title>Phone File Manager</title>
       <style>
+      
         * { box-sizing: border-box; }
         body { 
           font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
@@ -300,7 +460,9 @@ class _FileReceiverPageState extends State<FileReceiverPage> {
         <div class="device-info">
           Connected to: $_ipAddress | Path: $requestedPath
         </div>
-        
+
+        ${rootsList}
+
         <div class="breadcrumb">
           ${_buildBreadcrumb(requestedPath)}
         </div>
@@ -437,8 +599,9 @@ class _FileReceiverPageState extends State<FileReceiverPage> {
 
     final parts = currentPath.split('/').where((p) => p.isNotEmpty).toList();
     parts.removeLast();
-    final parentPath =
-        parts.isNotEmpty ? '/' + parts.join('/') : '/storage/emulated/0';
+    final parentPath = parts.isNotEmpty
+        ? '/' + parts.join('/')
+        : '/storage/emulated/0';
 
     return '''
     <li class="file-item">
@@ -509,11 +672,84 @@ class _FileReceiverPageState extends State<FileReceiverPage> {
       </div>
       <div class="file-size">$size</div>
       <div class="file-actions">
-        ${item['isDirectory'] ? '<button class="action-btn" onclick="deleteItem(\'${item['path']}\', true)">Delete</button>' : '<button class="action-btn" onclick="downloadFile(\'${item['path']}\')">Download</button>' + '<button class="action-btn" onclick="deleteItem(\'${item['path']}\', false)">Delete</button>'}
+        ${item['isDirectory'] ? '<button class="action-btn" onclick="deleteItem(\'${item['path']}\', true)">Delete</button>' : '<button class="action-btn" onclick="downloadFile(\'${item['path']}\')">Download</button>' +'<br>'+'<br>'+ '<button class="action-btn" onclick="deleteItem(\'${item['path']}\', false)">Delete</button>'}
       </div>
     </li>
   ''';
   }
+
+  // Future<void> _handlePostRequest(HttpRequest request) async {
+  //   try {
+  //     final contentType = request.headers.contentType;
+  //     if (contentType == null || !contentType.mimeType.contains('multipart')) {
+  //       request.response
+  //         ..statusCode = HttpStatus.badRequest
+  //         ..write('Expected multipart content-type')
+  //         ..close();
+  //       return;
+  //     }
+
+  //     final boundary = contentType.parameters['boundary'] ?? '';
+  //     final parts = MimeMultipartTransformer(boundary).bind(request);
+
+  //     await for (final part in parts) {
+  //       final contentDisposition = part.headers['content-disposition'] ?? '';
+  //       final fileNameMatch = RegExp(
+  //         r'filename="([^"]+)"',
+  //       ).firstMatch(contentDisposition);
+  //       final fileName =
+  //           fileNameMatch?.group(1) ??
+  //           'uploaded_file_${DateTime.now().millisecondsSinceEpoch}';
+
+  //       // Get the external storage directory (root directory)
+  //       final Directory? externalDir = await getDownloadsDirectory();
+  //       if (externalDir == null) {
+  //         throw Exception('Cannot access external storage');
+  //       }
+
+  //       // Create app-specific folder if it doesn't exist
+  //       const appFolderName = 'Zuppp'; // Change this to your app's name
+  //       // // commented for root directory
+  //       // final appDir = Directory('${externalDir.path}/$appFolderName');
+  //       // // commented for root directory
+
+  //       final appDir = Directory(filesuploadAt??'/storage/emulated/0/$appFolderName');
+  //       if (!await appDir.exists()) {
+  //         await appDir.create(recursive: true);
+  //       }
+
+  //       // Save the file
+  //       final filePath = '${appDir.path}/$fileName';
+  //       final file = File(filePath);
+
+  //       // Write the file
+  //       final fileStream = file.openWrite();
+  //       await part.pipe(fileStream);
+  //       await fileStream.close();
+
+  //       setState(() {
+  //         _receivedFiles.add(
+  //           ReceivedFile(
+  //             name: fileName,
+  //             path: filePath,
+  //             size: file.lengthSync(),
+  //             receivedTime: DateTime.now(),
+  //           ),
+  //         );
+  //       });
+  //     }
+
+  //     request.response
+  //       ..statusCode = HttpStatus.ok
+  //       ..write('File uploaded successfully')
+  //       ..close();
+  //   } catch (e) {
+  //     request.response
+  //       ..statusCode = HttpStatus.internalServerError
+  //       ..write('Error uploading file: $e')
+  //       ..close();
+  //   }
+  // }
 
   Future<void> _handlePostRequest(HttpRequest request) async {
     try {
@@ -531,45 +767,44 @@ class _FileReceiverPageState extends State<FileReceiverPage> {
 
       await for (final part in parts) {
         final contentDisposition = part.headers['content-disposition'] ?? '';
-        final fileNameMatch =
-            RegExp(r'filename="([^"]+)"').firstMatch(contentDisposition);
-        final fileName = fileNameMatch?.group(1) ??
-            'uploaded_file_${DateTime.now().millisecondsSinceEpoch}';
+final fileNameMatch = RegExp(r'filename="([^"]+)"').firstMatch(contentDisposition);
+final fileName = fileNameMatch?.group(1);
 
-        // Get the external storage directory (root directory)
-        final Directory? externalDir = await getDownloadsDirectory();
-        if (externalDir == null) {
-          throw Exception('Cannot access external storage');
-        }
+// ✅ Skip if no filename is found — prevents "uploaded_file_" dummy files
+if (fileName == null || fileName.trim().isEmpty) {
+  continue; // Move to next multipart part
+}
 
-        // Create app-specific folder if it doesn't exist
-        const appFolderName = 'Zuppp'; // Change this to your app's name
-        // // commented for root directory
-        // final appDir = Directory('${externalDir.path}/$appFolderName');
-        // // commented for root directory
+// Get the external storage directory
+final Directory? externalDir = await getDownloadsDirectory();
+if (externalDir == null) {
+  throw Exception('Cannot access external storage');
+}
 
-        final appDir = Directory('/storage/emulated/0/$appFolderName');
-        if (!await appDir.exists()) {
-          await appDir.create(recursive: true);
-        }
+const appFolderName = 'Zuppp'; // Change to your app name
+final appDir = Directory(filesuploadAt ?? '/storage/emulated/0/$appFolderName');
+if (!await appDir.exists()) {
+  await appDir.create(recursive: true);
+}
 
-        // Save the file
-        final filePath = '${appDir.path}/$fileName';
-        final file = File(filePath);
+final filePath = '${appDir.path}/$fileName';
+final file = File(filePath);
 
-        // Write the file
-        final fileStream = file.openWrite();
-        await part.pipe(fileStream);
-        await fileStream.close();
+final fileStream = file.openWrite();
+await part.pipe(fileStream);
+await fileStream.close();
 
-        setState(() {
-          _receivedFiles.add(ReceivedFile(
-            name: fileName,
-            path: filePath,
-            size: file.lengthSync(),
-            receivedTime: DateTime.now(),
-          ));
-        });
+setState(() {
+  _receivedFiles.add(
+    ReceivedFile(
+      name: fileName,
+      path: filePath,
+      size: file.lengthSync(),
+      receivedTime: DateTime.now(),
+    ),
+  );
+});
+
       }
 
       request.response
@@ -588,7 +823,7 @@ class _FileReceiverPageState extends State<FileReceiverPage> {
     if (_server != null) {
       await _server!.close();
       setState(() {
-        _status = 'Server stopped';
+        _status = 'Server Stopped';
         _isRunning = false;
       });
     }
@@ -812,7 +1047,8 @@ class _FileReceiverPageState extends State<FileReceiverPage> {
   }
 
   Future<List<Map<String, dynamic>>> _listDirectoryContents(
-      String dirPath) async {
+    String dirPath,
+  ) async {
     final directory = Directory(dirPath);
     final List<Map<String, dynamic>> contents = [];
 
@@ -854,15 +1090,18 @@ class _FileReceiverPageState extends State<FileReceiverPage> {
   }
 
   Future<void> _handleDownloadRequest(HttpRequest request) async {
-    final filePath =
-        Uri.decodeComponent(request.uri.queryParameters['path'] ?? '');
+    final filePath = Uri.decodeComponent(
+      request.uri.queryParameters['path'] ?? '',
+    );
     final file = File(filePath);
 
     if (await file.exists()) {
       request.response
         ..headers.contentType = ContentType.binary
-        ..headers.add('Content-Disposition',
-            'attachment; filename="${path.basename(filePath)}"')
+        ..headers.add(
+          'Content-Disposition',
+          'attachment; filename="${path.basename(filePath)}"',
+        )
         ..add(await file.readAsBytes())
         ..close();
     } else {
@@ -874,8 +1113,9 @@ class _FileReceiverPageState extends State<FileReceiverPage> {
   }
 
   Future<void> _handleDeleteRequest(HttpRequest request) async {
-    final filePath =
-        Uri.decodeComponent(request.uri.queryParameters['path'] ?? '');
+    final filePath = Uri.decodeComponent(
+      request.uri.queryParameters['path'] ?? '',
+    );
     final isDirectory = request.uri.queryParameters['isDirectory'] == 'true';
     final entity = isDirectory ? Directory(filePath) : File(filePath);
 
@@ -903,6 +1143,8 @@ class _FileReceiverPageState extends State<FileReceiverPage> {
 
   @override
   void dispose() {
+    // Disable wakelock when the screen is disposed
+    WakelockPlus.disable();
     _stopServer();
     super.dispose();
   }
@@ -919,12 +1161,71 @@ class _FileReceiverPageState extends State<FileReceiverPage> {
         //   ),
         // ],
       ),
-      drawer: myDrawer("Zuppp Share",context,),
+      drawer: myDrawer("Zuppp Share", context),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                ElevatedButton(
+                  style: ButtonStyle(backgroundColor: WidgetStatePropertyAll(Colors.black),),
+                  onPressed: () {
+                    if (_isRunning) {
+                      _stopServer();
+                    } else {
+                      _startServer();
+                    }
+                  },
+                  child: Text(_isRunning ? 'Stop Server' : 'Start Server'),
+                ),
+               if(_isRunning) ElevatedButton(
+                 style: ButtonStyle(backgroundColor: WidgetStatePropertyAll(Colors.black),),
+                 onPressed: () {
+                    showDialog(context: context, builder: (context) => AlertDialog(
+                      title: Text('Scan To Go Upload URL'),
+                      content: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Center(
+                            child: Container(
+                              height: 200,
+                              width: 200,
+                              child: QrImageView(
+                                data: 'http://$_ipAddress:$_port',
+                                size: 200,
+                                backgroundColor: Colors.white,
+                                // embeddedImage: AssetImage('assets/logo.png'),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),);
+                  },
+                  child: Row(
+                    children: [
+                      Icon(Icons.qr_code),
+                      Text('Show To Scanner'),
+                    ],
+                  ),
+                ),
+                ElevatedButton(
+                  style: ButtonStyle(backgroundColor: WidgetStatePropertyAll(Colors.black),),
+                  onPressed: () {
+                    setState(() {
+                      showDirectory= !showDirectory;
+                    });
+                  },
+                  child: Text(showDirectory ? 'Show Directory' : 'Hide Directory'),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 8),
+
             Text(
               _status,
               style: TextStyle(
@@ -932,49 +1233,36 @@ class _FileReceiverPageState extends State<FileReceiverPage> {
                 fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(height: 8),
-            Text('Access from browser: http://$_ipAddress:$_port'),
+            if(_isRunning) const SizedBox(height: 8),
+            if(_isRunning) Text('Access from browser: http://$_ipAddress:$_port', style: TextStyle(color:Colors.green,fontWeight: FontWeight.bold),),
             const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () {
-                if (_isRunning) {
-                  _stopServer();
-                } else {
-                  _startServer();
-                }
-              },
-              child: Text(_isRunning ? 'Stop Server' : 'Start Server'),
-            ),
+            Text('File Will Upload At : ${filesuploadAt??'N/A'}', style: TextStyle(color:Colors.purple,fontWeight: FontWeight.bold),),
             const SizedBox(height: 16),
-            if(_isRunning) QrImageView(
-                data: 'http://$_ipAddress:$_port',
-                size: 200,
-                backgroundColor: Colors.white,
-                // embeddedImage: AssetImage('assets/logo.png'),
-              ),
-            const SizedBox(height: 16),
-
-            const Text(
-              'Received Files:',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-            ),
-            Expanded(
-              child: _receivedFiles.isEmpty
-                  ? const Center(child: Text('No files received yet'))
-                  : ListView.builder(
-                      itemCount: _receivedFiles.length,
-                      itemBuilder: (context, index) {
-                        final file = _receivedFiles[index];
-                        return ListTile(
-                          title: Text(file.name),
-                          subtitle: Text(
-                              '${(file.size / 1024).toStringAsFixed(2)} KB - ${file.receivedTime.toString()}'),
-                          onTap: () => _openFile(file),
-                        );
-                      },
-                    ),
-            ),
+if(showDirectory) Expanded(child: FileExplorerApp(parentSetState: setState,)),
+            // const Text(
+            //   'Received Files:',
+            //   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            // ),
+            // Expanded(
+            //   child: _receivedFiles.isEmpty
+            //       ? const Center(child: Text('No files received yet'))
+            //       : ListView.builder(
+            //           itemCount: _receivedFiles.length,
+            //           itemBuilder: (context, index) {
+            //             final file = _receivedFiles[index];
+            //             return ListTile(
+            //               title: Text(file.name),
+            //               subtitle: Text(
+            //                 '${(file.size / 1024).toStringAsFixed(2)} KB - ${file.receivedTime.toString()}',
+            //               ),
+            //               onTap: () => _openFile(file),
+            //             );
+            //           },
+            //         ),
+            // ),
+           
             //  if(_isRunning) Expanded(child: FileExplorerPage(server: _server, ipAddress: _ipAddress)),
+          
           ],
         ),
       ),
@@ -995,3 +1283,4 @@ class ReceivedFile {
     required this.receivedTime,
   });
 }
+

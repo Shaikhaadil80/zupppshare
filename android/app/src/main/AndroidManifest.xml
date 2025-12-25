@@ -6,16 +6,31 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+
+        <!-- code is for android tv -->
+
+     <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen.multitouch" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen.multitouch.distinct" android:required="false" />       
+        <!-- code is for android tv -->
+        <!-- Declare TV hardware features -->
+    <uses-feature android:name="android.hardware.type.television" 
+        android:required="false" />
+    
     <application
         android:label="Zuppp Share"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon"       
         android:requestLegacyExternalStorage="true"
-        android:usesCleartextTraffic="true">
+        android:usesCleartextTraffic="true"
+        android:banner="@drawable/banner"
+        android:isGame="false">
+          <!-- Explicitly declare this is not a game -->
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -29,17 +44,40 @@
                  the Android process has started. This theme is visible to the user
                  while the Flutter UI initializes. After that, this theme continues
                  to determine the Window background behind the Flutter UI. -->
+                 
             <meta-data
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
-            <intent-filter>
+              
+            <!-- <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter> -->
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+        <!-- code is for android tv -->
+        <category android:name="android.intent.category.LAUNCHER"/>
+        <category android:name="android.intent.category.LEANBACK_LAUNCHER" android:required="false" />
+        <!-- code is for android tv -->
+
             </intent-filter>
+        
+        <!-- code is for android tv -->
+     <!-- <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LEANBACK_LAUNCHER" android:required="false" />
+        <category android:name="android.intent.category.LAUNCHER"/>
+    </intent-filter> -->
+        <!-- code is for android tv -->
+            
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+            <!-- <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@bool/isLeanbackLaunchable" /> -->
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

@@ -56,7 +56,9 @@ android {
         }
     }
 }
-
+dependencies {
+    implementation("androidx.leanback:leanback:1.2.0-alpha02")
+}
 flutter {
     source = "../.."
 }

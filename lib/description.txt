@@ -1,0 +1,53 @@
+**Ppp - Local File Transfer**  
+*Fast, secure file sharing between devices on the same network*
+
+### 🔄 **What It Does**
+Zuppp lets you instantly transfer files between devices without internet, cables, or cloud services. Simply connect devices to the same WiFi network and share files directly.
+
+### 🔒 **Key Features**
+- **100% offline** - Works without internet or mobile data
+- **No file limits** - Transfer any size or type of file
+- **Military-grade security** - Files never leave your local network
+- **Simple interface** - No complicated setup required
+- **Cross-platform** - Works with Android, iOS, Windows, Mac, and Linux browsers
+
+### 🛠 **How It Works**
+1. **Start the server** on your phone
+2. **Open the IP address** in any web browser (phone/computer/tablet)
+3. **Select files** to upload/download
+4. **Manage files** directly from the web interface
+
+### 🌟 **Why Choose Zuppp?**
+- ⚡ **Faster than Bluetooth** - WiFi direct transfers
+- 📁 **Better than USB** - No cables needed
+- ☁ **Safer than cloud** - Files stay on your network
+- 💰 **Free forever** - No subscriptions or ads
+
+### 🚫 **What We Don't Do**
+- We never access your files
+- We don't store your data
+- No tracking or analytics
+- No file type restrictions
+
+### 📍 **Perfect For**
+- Sharing photos/videos between devices
+- Transferring documents to your computer
+- Moving large files when cloud isn't an option
+- Developers needing local file access
+
+**System Requirements:** Android 8.0+ with WiFi capability
+
+---
+
+### Technical Details for Advanced Users:
+- **Protocol:** HTTP server with multipart upload
+- **Encryption:** Local network security only (WPA2/WPA3)
+- **Storage:** Files saved to `/storage/emulated/0/Zuppp/`
+- **Permissions:** Requires storage access for file operations
+
+This description:
+1. Highlights key benefits upfront
+2. Explains functionality clearly
+3. Differentiates from competitors
+4. Manages privacy expectations
+5. Includes technical details for transparency
